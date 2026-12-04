@@ -57,3 +57,9 @@ The plate scale is 101 mm/deg (FoV 8.0° over 14 module pitches + 1 module width
 set `fov_deg` to 8.594 in `DEFAULT_CFG` to use that.
 
 `sector_tracking_gui.py` is the earlier version, kept for reference.
+
+## Acknowledgements
+
+Developed with the help of Claude (Anthropic) via Claude Code: the GUI, the
+optimisers, the out-of-module warning and the validation script were written
+together with Claude.
