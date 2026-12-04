@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+.DS_Store
+# star catalog: download separately (see README)
+hyg_v42.csv
+*.csv
+!sources.csv
