@@ -4,11 +4,13 @@ sector_track.py -- what RA/Dec to track so a source stays in a chosen part of
 the pSCT camera (default: sector 7) for a whole run, including field rotation.
 
     python sector_track.py                      open the window
-    python sector_track.py Mrk421 30            print Goal RA/Dec for a 30 min run starting now
-    python sector_track.py Mrk421 30 --gui      same, in the window
+    python sector_track.py Mrk421 30            open the window for Mrk421, 30 min run starting now
+    python sector_track.py Mrk421 30 --print    print the Goal RA/Dec instead (no window)
     python sector_track.py "11 04 27 +38 12 32" 28 -t "2026-04-21 04:15" --png track.png
-    python sector_track.py Mrk421 30 -r "4,7"          keep it in sectors 4 and 7
-    python sector_track.py Mrk421 30 --centroid        centre of the track on the module centroid
+    python sector_track.py Mrk421 30 -r "4,7" --print     keep it in sectors 4 and 7
+    python sector_track.py Mrk421 30 --centroid --print   centre of the track on the module centroid
+
+--png and --csv also run without the window.
 
 The source can be a name or coordinates in degrees or sexagesimal.  Names are
 looked up in sources.csv, then a local cache, then SIMBAD (CDS), the SIMBAD
@@ -1472,7 +1474,9 @@ def main():
     ap.add_argument("source", nargs="?", help="name (Mrk421) or coordinates ('166.11 38.21', '11 04 27 +38 12 32')")
     ap.add_argument("duration", nargs="?", type=float, help="run length in minutes (default 30)")
     ap.add_argument("-t", "--start", default="now", help="start time UTC, e.g. '2026-04-21 04:15' (default now)")
-    ap.add_argument("--gui", action="store_true", help="open the window even when a source is given")
+    ap.add_argument("--print", dest="print_only", action="store_true",
+                    help="print the result in the terminal instead of opening the window")
+    ap.add_argument("--gui", action="store_true", help=argparse.SUPPRESS)   # old flag: the window is the default
     ap.add_argument("--png", help="save the plot to this file")
     adv = ap.add_argument_group("more")
     adv.add_argument("-r", "-s", "--region", "--sector", dest="region", default=None,
@@ -1494,7 +1498,8 @@ def main():
     cfg = load_config(args.config)
     cam = Camera(cfg)
 
-    if args.source is None or args.gui:
+    batch = args.print_only or args.png or args.csv
+    if args.source is None or not batch:
         run_gui(args, cfg, cam)
         return
 

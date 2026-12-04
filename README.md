@@ -8,12 +8,15 @@ for a whole run, including field rotation of the alt/az mount.
 ## Run
 
 ```bash
-python sector_track.py                       # open the window
-python sector_track.py Mrk421 30             # Goal RA/Dec for a 30 min run starting now
-python sector_track.py Mrk421 30 --centroid  # centre of the track on the module centroid
-python sector_track.py Mrk421 30 -r "4,7"    # keep it in sectors 4 and 7
-python sector_track.py Mrk421 25 -t "2026-04-19 05:03" --check "11 12 59.862 +36 08 15.223"
+python sector_track.py                                # open the window
+python sector_track.py Mrk421 30                      # window, pre-filled: Mrk421, 30 min from now
+python sector_track.py Mrk421 30 -t "2026-04-21 04:15" -r "4,7" --centroid   # window, with options
+python sector_track.py Mrk421 30 --print              # no window: print the Goal RA/Dec
+python sector_track.py Mrk421 30 --png track.png      # no window: save the plot
+python sector_track.py Mrk421 25 -t "2026-04-19 05:03" --check "11 12 59.862 +36 08 15.223" --print
 ```
+
+The window is the default; `--print`, `--png` or `--csv` run without it.
 
 Needs `numpy scipy astropy matplotlib` (tkinter for the window). Site: FLWO.
 
