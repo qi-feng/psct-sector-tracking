@@ -3,7 +3,21 @@
 Pick the RA/Dec to track so a source stays on chosen modules of the pSCT camera
 for a whole run, including field rotation of the alt/az mount.
 
-![example](example_mrk421_run400265.png)
+**Stay in active modules** (default): Mrk421, 30 min, sector 7. The whole track stays
+at least 100 mm inside the active modules.
+
+![Stay in active modules](docs/gui_optimal.png)
+
+**Track centre on module centroid**: same run; the centre of the track (blue circle) sits on
+the centroid of the active modules (gold cross).
+
+![Track centre on module centroid](docs/gui_centroid.png)
+
+**Alert**: started 50 min earlier, the field rotates 82° in 30 min and the track can't fit in
+sector 7. The banner, the red dashed segments and the red frame show when the source is
+outside the active modules.
+
+![Out-of-modules alert](docs/gui_alert.png)
 
 ## Run
 

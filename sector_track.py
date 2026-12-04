@@ -49,11 +49,17 @@ from astropy.utils import iers
 from astropy.utils.data import conf as data_conf
 from scipy.optimize import least_squares
 
-# Earth-orientation data: astropy fetches IERS predictions for recent dates.
-# Never block for long on the network, and fall back to the bundled table
-# (<1 s of UT1 error, ~0.4 mm on the camera) when offline.
+# Earth-orientation data: don't let astropy download the IERS-A table (3.5 MB,
+# re-fetched whenever its predictions are >30 days old).  Here it only provides
+# UT1-UTC, which is always < 0.9 s (13" on the sky, < 0.4 mm on the camera;
+# 0.002 mm in practice with the bundled tables), so astropy's bundled tables suffice.
+iers.conf.auto_download = False
 data_conf.remote_timeout = 5
-iers.conf.iers_degraded_accuracy = "warn"
+iers.conf.iers_degraded_accuracy = "warn"   # times past the table: use its edge values
+try:
+    iers.earth_orientation_table.set(iers.IERS_B.open())   # bundled with astropy, no network
+except Exception:   # very old astropy without earth_orientation_table: keep its default
+    pass
 warnings.filterwarnings("ignore", module=r"astropy\.(utils\.iers|coordinates|time)")
 warnings.filterwarnings("ignore", message=".*(IERS|ERFA|dubious year).*")
 
