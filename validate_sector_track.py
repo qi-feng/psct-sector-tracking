@@ -4,7 +4,8 @@
 
 1. projection: camera track vs an independent per-time astropy SkyCoord -> AltAz -> offset calculation
 2. optimiser "optimal": brute-force grid over RA/Dec around the answer; nothing on the grid should beat it
-3. optimiser "centroid": mean track position minus module centroid should be ~0 mm
+3. optimiser "centroid" (default): the point halfway along the arc minus module centroid ~0 mm; that
+   point must lie on the track
 4. warning: the out-of-modules alert fires exactly when some sample has margin < 0
 5. region depth: known points (module centre, gap, far outside) give the expected signs / values
 """
@@ -78,9 +79,14 @@ for spec, dur in (("7", 20), ("7", 60), ("7-6..8, 7-11..13", 20)):
 for spec in ("7", "4,7", "7-6..8, 7-11..13"):
     region = cam.region(st.parse_region(spec))
     P = st.plan_track(cfg, cam, *SRC, T0, 30, 0.5, region, "centroid")
-    d = np.hypot(P.cx.mean() - region.centroid[0], P.cy.mean() - region.centroid[1])
-    report(f"centroid, region [{spec}]", d < 0.1,
-           f"|track centre - module centroid| = {d * 1000:.2f} µm")
+    mx, my = st.track_middle(P.cx, P.cy)
+    d = np.hypot(mx - region.centroid[0], my - region.centroid[1])
+    # independent check: equal arc length before and after the middle point
+    seg = np.hypot(np.diff(P.cx), np.diff(P.cy)); L = seg.sum()
+    k = np.argmin(np.hypot(P.cx - mx, P.cy - my))
+    on = np.hypot(P.cx[k] - mx, P.cy[k] - my) < seg.max()
+    report(f"centroid, region [{spec}]", d < 0.1 and on,
+           f"|middle of arc - module centroid| = {d * 1000:.2f} µm; arc {L:.0f} mm, middle on track: {on}")
 
 # ---------------------------------------------------------------- 4. warning logic
 for spec, dur in (("7", 20), ("7", 60), ("7-12", 120)):

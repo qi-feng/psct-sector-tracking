@@ -3,15 +3,16 @@
 Pick the RA/Dec to track so a source stays on chosen modules of the pSCT camera
 for a whole run, including field rotation of the alt/az mount.
 
-**Stay in active modules** (default): Mrk421, 30 min, sector 7. The whole track stays
-at least 100 mm inside the active modules.
+**Middle of the track on the module centroid** (default): Mrk421, 30 min, sector 7. The
+point halfway along the track's arc, from start to end (blue circle), sits on the centroid
+of the active modules (gold cross).
+
+![Middle of track on module centroid](docs/gui_centroid.png)
+
+**Stay in active modules**: same run; keeps the whole track as deep inside the active
+modules as possible, here at least 100 mm from their edge.
 
 ![Stay in active modules](docs/gui_optimal.png)
-
-**Track centre on module centroid**: same run; the centre of the track (blue circle) sits on
-the centroid of the active modules (gold cross).
-
-![Track centre on module centroid](docs/gui_centroid.png)
 
 **Alert**: started 50 min earlier, the field rotates 82° in 30 min and the track can't fit in
 sector 7. The banner, the red dashed segments and the red frame show when the source is
@@ -24,7 +25,7 @@ outside the active modules.
 ```bash
 python sector_track.py                                # open the window
 python sector_track.py Mrk421 30                      # window, pre-filled: Mrk421, 30 min from now
-python sector_track.py Mrk421 30 -t "2026-04-21 04:15" -r "4,7" --centroid   # window, with options
+python sector_track.py Mrk421 30 -t "2026-04-21 04:15" -r "4,7" --stay-inside   # window, with options
 python sector_track.py Mrk421 30 --print              # no window: print the Goal RA/Dec
 python sector_track.py Mrk421 30 --png track.png      # no window: save the plot
 python sector_track.py Mrk421 25 -t "2026-04-19 05:03" --check "11 12 59.862 +36 08 15.223" --print
@@ -38,10 +39,12 @@ Needs `numpy scipy astropy matplotlib` (tkinter for the window). Site: FLWO.
 
 - **Click modules** on the camera to make them active / inactive.
 - **Optimise**
-  - *Stay in active modules*: maximises the smallest distance from the track to the
-    edge of the active modules over the run (if the track cannot fit, maximises the time inside).
-  - *Track centre on module centroid*: the time-averaged track position sits on the
-    centroid of the active modules.
+  - *Middle of track on module centroid* (default): the point halfway along the track's
+    arc, from start to end, sits on the centroid of the active modules, so the track is
+    centred on them.
+  - *Stay in active modules* (`--stay-inside`): maximises the smallest distance from the
+    track to the edge of the active modules over the run (if the track cannot fit,
+    maximises the time inside).
 - **Warning**: a red banner, red track segments and a red frame if the source leaves the
   active modules at any time between Start and Start + Duration.
 - **Zoom** with the scroll wheel between one sector and the whole camera; drag to pan;

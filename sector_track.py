@@ -8,7 +8,7 @@ the pSCT camera (default: sector 7) for a whole run, including field rotation.
     python sector_track.py Mrk421 30 --print    print the Goal RA/Dec instead (no window)
     python sector_track.py "11 04 27 +38 12 32" 28 -t "2026-04-21 04:15" --png track.png
     python sector_track.py Mrk421 30 -r "4,7" --print     keep it in sectors 4 and 7
-    python sector_track.py Mrk421 30 --centroid --print   centre of the track on the module centroid
+    python sector_track.py Mrk421 30 --stay-inside --print   keep the whole track deep inside instead
 
 --png and --csv also run without the window.
 
@@ -16,9 +16,10 @@ The source can be a name or coordinates in degrees or sexagesimal.  Names are
 looked up in sources.csv, then a local cache, then SIMBAD (CDS), the SIMBAD
 mirror at Harvard and NED, moving on automatically when a service is down.  The pSCT is alt/az mounted, so while it tracks a fixed RA/Dec a
 source offset from the pointing moves along an arc on the camera.  By default
-the pointing is chosen so the whole arc stays as deep inside the chosen region
-as possible (largest distance from the region's edge); the region can be any
-set of sectors and/or modules (-r "7", -r "4,7", -r "7, 4-12").  --start-anchor centres it at the
+the pointing puts the middle of that arc (halfway along it from start to end)
+on the centroid of the chosen modules; --stay-inside instead keeps the whole arc
+as deep inside them as possible (largest distance from their edge).  The region
+can be any set of sectors and/or modules (-r "7", -r "4,7", -r "7, 4-12").  --start-anchor centres it at the
 start instead (what the old sector7_tracking.py did); --check "RA Dec" shows
 where the source goes for a given pointing, e.g. a Goal RA/Dec from the run log.
 
@@ -497,13 +498,25 @@ class Plan:
     """All results of one calculation."""
 
 
+def track_middle(cx, cy):
+    """Point halfway along the track (by arc length), i.e. the middle of the arc between the
+    start and end positions.  It lies on the track."""
+    seg = np.hypot(np.diff(cx), np.diff(cy))
+    s = np.concatenate([[0.0], np.cumsum(seg)])
+    if s[-1] == 0:
+        return float(cx[0]), float(cy[0])
+    half = s[-1] / 2
+    return float(np.interp(half, s, cx)), float(np.interp(half, s, cy))
+
+
 def plan_track(cfg, cam, src_ra, src_dec, t_start, duration_min, step_min=0.5,
-               region=None, anchor="optimal", parity=+1, check_radec=None):
+               region=None, anchor="centroid", parity=+1, check_radec=None):
     """
     region: Region to keep the source in (default sector 7)
     anchor: "optimal" (keep the whole track inside the active modules: maximise the smallest
                        distance to their edge over the run),
-            "centroid" (the centre of the track, its time average, on the centroid of the active modules),
+            "centroid" (the middle of the track -- halfway along the arc from start to end --
+                        on the centroid of the active modules) -- the default,
             "start" (source on the region's deepest point at the start),
             "check" (use check_radec as the tracked position)
     parity = +1: camera-x increases toward +Az (front / raw-data view, sector 7 at top)
@@ -546,9 +559,10 @@ def plan_track(cfg, cam, src_ra, src_dec, t_start, duration_min, step_min=0.5,
     elif anchor == "centroid":
         gx, gy = tx, ty = region.centroid
 
-        def res_c(x):
+        def res_c(x):   # middle of the track = halfway along the arc from start to end
             (cx, cy), _ = camera_track(radec_to_vec(*x))
-            return np.array([cx.mean() - gx, cy.mean() - gy])
+            mx, my = track_middle(cx, cy)
+            return np.array([mx - gx, my - gy])
 
         p0 = vec_to_radec(anchor_at(n // 2, (gx, gy)))
         sol = least_squares(res_c, p0, x_scale=[1e-2, 1e-2], xtol=1e-12, ftol=1e-12)
@@ -808,12 +822,13 @@ def make_figure(fig, cam, P, src_name="", stars=None, t_index=0, zoom=True, deta
     ax.plot(0, 0, marker="+", color="#374151", ms=10, mew=1.2, zorder=5)
     if P.anchor == "start":   # the point the source is put on at the start
         ax.plot(tx, ty, marker="x", color="#d4a017", ms=10, mew=2, zorder=5)
-    if P.anchor == "centroid":   # module centroid (target) and the track's centre (should coincide)
+    if P.anchor == "centroid":   # module centroid (target) and the middle of the track (should coincide)
         gx, gy = P.region.centroid
+        mx, my = track_middle(P.cx, P.cy)
         ax.plot(gx, gy, marker="P", color="#b8860b", ms=11, mec="white", mew=0.8, zorder=9,
                 label="centroid of active modules", ls="none")
-        ax.plot(P.cx.mean(), P.cy.mean(), marker="o", mfc="none", mec="#1d4ed8", ms=13, mew=1.5,
-                zorder=9, label="centre of the track", ls="none")
+        ax.plot(mx, my, marker="o", mfc="none", mec="#1d4ed8", ms=13, mew=1.5,
+                zorder=9, label="middle of the track (halfway along the arc)", ls="none")
     r = np.hypot(P.cx[0], P.cy[0])  # field rotation moves the source along this circle
     ph = np.linspace(0, 2 * np.pi, 400)
     ax.plot(r * np.cos(ph), r * np.sin(ph), ls=":", color="#9ca3af", lw=0.8, zorder=4)
@@ -1006,7 +1021,7 @@ def run_gui(args, cfg, cam):
         dur=tk.StringVar(value=f"{args.duration:g}" if args.duration else pref("dur", "30")),
         region=tk.StringVar(value=args.region or pref("region", str(pref("sector", 7)))),
         anchor=tk.StringVar(value="check" if args.check else "start" if args.start_anchor else
-                            "centroid" if args.centroid else pref("anchor", "optimal")),
+                            "optimal" if args.stay_inside else "centroid"),
         check=tk.StringVar(value=args.check or ""),
         mirror=tk.BooleanVar(value=args.mirror or pref("mirror", False)),
         details=tk.BooleanVar(value=pref("details", False)),
@@ -1059,7 +1074,7 @@ def run_gui(args, cfg, cam):
     row_label(form, "Optimise", 6)
     of = ttk.Frame(form)
     of.grid(row=6, column=1, columnspan=3, sticky="w", pady=(3, 0))
-    for val, txt_ in (("optimal", "Stay in active modules"), ("centroid", "Track centre on module centroid")):
+    for val, txt_ in (("centroid", "Middle of track on module centroid"), ("optimal", "Stay in active modules")):
         ttk.Radiobutton(of, text=txt_, value=val, variable=V["anchor"]).pack(anchor="w")
     ttk.Label(form, text="click modules on the camera to make them active", foreground=GREY,
               font=f_small).grid(row=7, column=1, columnspan=3, sticky="w")
@@ -1370,7 +1385,7 @@ def run_gui(args, cfg, cam):
                 S["P"], S["name"] = P, name
                 src_hint.config(text=lookup_note(V["source"].get()) or "name or RA Dec · Enter to look up")
                 lbl_card.config(text={"optimal": "TRACK  (stay in active modules)",
-                                      "centroid": "TRACK  (centre on module centroid)",
+                                      "centroid": "TRACK  (middle on module centroid)",
                                       "start": "TRACK  (centred at start)",
                                       "check": "CHECKING THIS POINTING"}[P.anchor])
                 lbl_ra.config(text=f"RA   {fmt_ra(P.ra)}")
@@ -1457,10 +1472,8 @@ def run_gui(args, cfg, cam):
 
     def on_close():
         snap = snapshot()
-        for k in ("start", "check"):  # always open at "now"
+        for k in ("start", "check", "anchor"):  # always open at "now", middle-on-centroid mode
             snap.pop(k, None)
-        if snap.get("anchor") not in ("optimal", "centroid"):   # remember only the two optimisers
-            snap.pop("anchor", None)
         snap["more"] = S["more"]
         save_prefs(snap)
         root.destroy()
@@ -1487,8 +1500,10 @@ def main():
     adv = ap.add_argument_group("more")
     adv.add_argument("-r", "-s", "--region", "--sector", dest="region", default=None,
                      help="sectors and/or modules to stay in: '7' (default), '4,7', '7, 4-12', '4-0..9'")
-    adv.add_argument("--centroid", action="store_true",
-                     help="put the centre of the track on the centroid of the active modules")
+    adv.add_argument("--stay-inside", action="store_true",
+                     help="instead of the default (middle of the track on the module centroid), keep the "
+                          "whole track as deep inside the active modules as possible")
+    adv.add_argument("--centroid", action="store_true", help=argparse.SUPPRESS)   # now the default
     adv.add_argument("--start-anchor", action="store_true", help="centre the source at the start (old script)")
     adv.add_argument("--check", metavar="'RA DEC'", help="show the track for this tracked position instead")
     adv.add_argument("--mirror", action="store_true", help="mirror the camera left-right")
@@ -1522,7 +1537,7 @@ def main():
         region = cam.region(parse_region(args.region or "7"))
     except ValueError as e:
         sys.exit(str(e))
-    anchor = "check" if args.check else "start" if args.start_anchor else "centroid" if args.centroid else "optimal"
+    anchor = "check" if args.check else "start" if args.start_anchor else "optimal" if args.stay_inside else "centroid"
     P = plan_track(cfg, cam, ra, dec, parse_time(args.start), args.duration or 30.0, args.step or 0.5,
                    region, anchor, -1 if args.mirror else 1, check)
     level, head, detail = assess(cam, P)
